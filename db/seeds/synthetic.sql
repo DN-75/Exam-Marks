@@ -1,0 +1,3 @@
+INSERT INTO roster_entries (index_number)
+VALUES ('249901A'), ('249902B'), ('249903C')
+ON CONFLICT DO NOTHING;

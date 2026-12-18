@@ -1,0 +1,3 @@
+@AGENTS.md
+
+<!-- Status: Approved -->

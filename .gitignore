@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.vercel/
+.idea/
+output/
+*.tsbuildinfo
+next-env.d.ts
+.env*
+!.env.example
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.tsv
