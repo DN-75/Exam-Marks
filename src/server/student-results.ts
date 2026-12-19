@@ -5,8 +5,8 @@ import { logSubmissionFailure, submissionError } from './submission-errors';
 import { transaction } from '@/db/connection';
 import { lockCohort, offeringsSql, readOfferings, writeGrades, type CohortStatus } from '@/db/submissions';
 import { groupModules, parseGrades, type Grade, type Offering } from '@/domain/grades';
-import { calculateGpas, formatGpa } from '@/domain/gpa';
-import type { Stream } from '@/domain/standings';
+import { calculateGpas, calculateProvisionalGpas, formatGpa } from '@/domain/gpa';
+import { calculateSelectionGpa, type Stream } from '@/domain/standings';
 import { loadStandings } from './live-standings';
 import { readPublishedStudent } from './published-results';
 
@@ -23,7 +23,7 @@ export async function readStudentDashboard() {
     LEFT JOIN stream_preferences p ON p.student_index = a.student_index
     WHERE a.id = $1 AND a.student_index IS NOT NULL AND c.id = 1
     `, [account.id]);
-    if (rows.length !== 23 || new Set(rows.map(({ code }) => code)).size !== 21 || rows.some((row) => !row.present)) {
+    if (new Set(rows.map(({ code }) => code)).size !== 21 || rows.some((row) => !row.present)) {
       throw new Error('The saved grade set is incomplete.');
     }
     const offerings = rows.sort((a, b) => a.semester - b.semester || a.code.localeCompare(b.code));
@@ -31,10 +31,20 @@ export async function readStudentDashboard() {
     const { status, revision, preference } = rows[0];
     const standings = status === 'Open' ? await loadStandings(client, offerings) : null;
     const saved = status === 'Published' ? await readPublishedStudent(client, studentIndex) : null;
-    const display = saved ?? (() => {
-      const { current, semesters } = calculateGpas(offerings, grades);
-      return { current: formatGpa(current), semesters: semesters.map(formatGpa) };
-    })();
+    const { current, semesters } = calculateGpas(offerings, grades);
+    const display = saved ?? { current: formatGpa(current), semesters: semesters.map(formatGpa) };
+    const selectionGpas = {
+      'Cyber Security': formatGpa(calculateSelectionGpa('Cyber Security', offerings, grades, semesters)),
+      ICE: formatGpa(calculateSelectionGpa('ICE', offerings, grades, semesters)),
+      DSE: formatGpa(calculateSelectionGpa('DSE', offerings, grades, semesters)),
+    };
+    let provisional = null;
+    if (rows.some(({ grade }) => grade === null)) {
+      const partial = calculateProvisionalGpas(offerings, grades);
+      const current = display.current === null ? formatGpa(partial.current) : null;
+      const semesters = partial.semesters.map((gpa, index) => display.semesters[index] === null ? formatGpa(gpa) : null);
+      if (current !== null || semesters.some((gpa) => gpa !== null)) provisional = { current, semesters };
+    }
     return {
       status, preference: saved ? saved.preference : preference,
       revision: status === 'Open' ? revision : null,
@@ -42,6 +52,9 @@ export async function readStudentDashboard() {
       grades: Object.fromEntries(grades),
       current: display.current,
       semesters: display.semesters,
+      provisional,
+      selectionGpas,
+      communicationSkills: offerings.filter(({ code }) => code === 'CS2953').map(({ semester, credits }) => ({ semester, credits })),
       placement: saved ? saved.placement : standings?.placements.get(studentIndex) ?? null,
       cohortRank: saved ? saved.cohortRank : standings?.rank('cgpa_3').find(({ entry }) => entry.index === studentIndex)?.rank ?? null,
       publishedAt: saved?.publishedAt ?? null,

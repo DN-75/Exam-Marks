@@ -93,7 +93,7 @@ Stores one result entry per standard module and student. Shared modules have one
 |---|---|---|---|---|
 | `student_index` | `text` | No | — | Foreign key to `accounts.student_index`. |
 | `module_code` | `text` | No | — | Foreign key to `modules.code`. |
-| `grade` | `grade_code` | Yes | — | Accepted official grade code. Explicit null records an Awaiting result selection. |
+| `grade` | `grade_code` | Yes | — | Accepted official grade code or the estimator's `medical_absence` code. Explicit null records an Awaiting result selection. |
 | `updated_at` | `timestamptz` | No | Current time on insert | Last accepted grade write. |
 
 Primary key (`student_index`, `module_code`) enforces one entry per code and supports loading a student's current results. Registration commits all 21 required rows with the account. A missing row is an invalid submission state and must never be treated as Awaiting result.
@@ -183,6 +183,6 @@ The server enforces actor permissions, completeness of the 21 module entries, sc
 
 1. Create enum types, `cohort`, `roster_entries`, `accounts`, `modules`, and `module_offerings`.
 2. Create `student_grades`, `stream_preferences`, `published_snapshots`, `published_results`, `published_cohort_ranks`, and `credential_rate_limits`. Apply constraints, indexes, and runtime grants.
-3. Seed cohort state as Setup, then seed the 21 modules and 23 offerings from the approved curriculum. Validate the semester credit totals against `02_domain-and-rules.md`.
+3. Seed cohort state as Setup, then seed the 21 modules and 21 offerings from the approved curriculum. Validate the semester credit totals against `02_domain-and-rules.md`. Migrate existing Setup or Open cohorts from the previous credit split without changing grades. Require reopening before migrating an old Closed cohort. Retain the original offerings for an already Published cohort.
 4. In production, import eligible indices through the private roster command and provision the initial admin through the separate operator command. Transition the prepared cohort to Open.
 5. In local and preview environments, use a synthetic roster, open the test cohort, and seed at least one student and one admin with environment-specific test credentials.

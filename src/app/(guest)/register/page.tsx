@@ -22,7 +22,7 @@ export default async function RegisterPage() {
           <p>Enter your details and grades for Semesters 1–3. Use the grades on your results sheet.</p>
           <p className="border-y border-rule py-4 text-sm text-secondary">Signed-in classmates can see your GPA, rank and estimated or published placement. Your index number is shown by default. Admins choose whether names and index numbers appear. Only you can see your individual module results.</p>
           <p className="text-sm text-secondary">This estimator supports the standard Semester 1–3 modules. If your transcript uses a different module set, its results are outside this release.</p>
-          <p className="text-sm text-secondary">If a module grade has yet to be released, select Awaiting result. You can enter the grade while submissions are open. Any GPA or rank that needs it will show as Unavailable.</p>
+          <p className="text-sm text-secondary">If a module grade has yet to be released, select Awaiting result. You can enter the grade while submissions are open. Any complete GPA or rank that needs it will show as Unavailable. Your dashboard can show a provisional GPA from the grades you’ve entered.</p>
         </>}
         <p className="text-sm">Already have an account? <Link href="/sign-in" className="text-link inline-flex min-h-11 items-center">Sign in</Link></p>
       </section>

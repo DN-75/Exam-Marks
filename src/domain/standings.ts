@@ -50,14 +50,21 @@ export function rankScores<T>(entries: readonly T[], score: (entry: T) => Gpa | 
   });
 }
 
+export function calculateSelectionGpa(
+  stream: Specialist,
+  offerings: Offering[],
+  grades: ReadonlyMap<string, Grade | null>,
+  semesters: readonly (Gpa | null)[],
+): Gpa | null {
+  if (stream === 'DSE') return averageGpa(semesters.slice(0, 2));
+  const firstSemester = stream === 'ICE' ? 2 : 1;
+  return weightedGpa(offerings.filter(({ code, semester }) => code.startsWith('CS') && semester >= firstSemester), grades);
+}
+
 export function computeScores(offerings: Offering[], grades: ReadonlyMap<string, Grade | null>, preference: Stream | null) {
   const { semesters, current } = calculateGpas(offerings, grades);
   const scores: Scores = { sgpa_1: semesters[0], sgpa_2: semesters[1], sgpa_3: semesters[2], cgpa_3: current };
-  const cs = offerings.filter(({ code }) => code.startsWith('CS'));
-  const selection = preference === 'DSE' ? averageGpa(semesters.slice(0, 2))
-    : preference === 'Cyber Security' ? weightedGpa(cs, grades)
-    : preference === 'ICE' ? weightedGpa(cs.filter(({ semester }) => semester >= 2), grades)
-    : null;
+  const selection = preference && preference !== 'Main' ? calculateSelectionGpa(preference, offerings, grades, semesters) : null;
   return { scores, selection };
 }
 

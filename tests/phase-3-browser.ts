@@ -80,6 +80,26 @@ async function state() {
   `)).rows[0];
 }
 
+async function streamRows(page: Page, published: boolean) {
+  const views = [];
+  for (const slug of ['cyber-security', 'ice', 'dse', 'main']) {
+    const criteria = slug === 'main' ? ['cgpa_3'] : ['selection_gpa', 'cgpa_3'];
+    for (const criterion of criteria) {
+      await page.goto(`${base}/streams/${slug}?criterion=${criterion}`);
+      await page.getByText(published ? 'Published results' : 'Live estimates', { exact: true }).waitFor();
+      if (slug === 'dse') {
+        await page.getByText(published ? /No students were placed in/ : /No students are currently estimated to place in/).waitFor();
+      }
+      const ranked = await page.getByRole('table', { name: 'Student rankings' }).locator('tbody tr').allTextContents();
+      const activeStream = page.getByRole('navigation', { name: 'Stream rankings' }).locator('a[aria-current="page"]');
+      await activeStream.waitFor();
+      assert.match(await activeStream.locator('span[id]').textContent() ?? '', new RegExp(`^${ranked.length} students?$`));
+      views.push(ranked);
+    }
+  }
+  return views;
+}
+
 try {
   const hash = await hashPassword(studentPassword);
   await transaction(pool, async (client) => {
@@ -117,8 +137,16 @@ try {
   const admin = await signIn(adminContext, 'SYNTHETIC-ADMIN', adminPassword, '/admin');
   const student = await signIn(studentContext, '249901A', studentPassword, '/dashboard');
   const rankings = await studentContext.newPage();
-  await rankings.goto(`${base}/streams/cyber-security`);
-  await rankings.getByText('Stream rankings will appear once the final results are published.').waitFor();
+  await rankings.goto(`${base}/rankings`);
+  const streams = rankings.getByRole('navigation', { name: 'Stream rankings' });
+  await streams.waitFor();
+  assert.equal(await streams.getByRole('link').count(), 4);
+  const cyberTab = streams.getByRole('link', { name: 'Cyber Security' });
+  assert.equal(await cyberTab.locator('span[id]').textContent(), '15 students');
+  await streams.getByRole('link', { name: 'Cyber Security' }).click();
+  await rankings.getByRole('heading', { name: 'Cyber Security rankings' }).waitFor();
+  await rankings.getByText('This list shows students currently estimated to place in Cyber Security.', { exact: true }).waitFor();
+  assert.equal(await rankings.getByRole('table', { name: 'Student rankings' }).locator('tbody tr').count(), 15);
 
   if (release) {
     await checkReleaseRoutes(base, guest, student, admin, rankings);
@@ -162,6 +190,9 @@ try {
   assert.equal(await student.getByRole('button', { name: 'Save grades' }).count(), 0);
   await rankings.goto(`${base}/rankings`);
   await rankings.getByText('Check back once the final rankings are published.', { exact: false }).waitFor();
+  await rankings.goto(`${base}/streams/cyber-security`);
+  await rankings.getByText('Stream rankings will appear once the final results are published.').waitFor();
+  assert.equal(await rankings.getByRole('table', { name: 'Student rankings' }).count(), 0);
   assert.ok((await (await guest.request.get(`${base}/register`)).text()).includes('Registration is closed.'));
   await pool.query(`
     CREATE FUNCTION phase3_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -183,6 +214,7 @@ try {
   await student.getByRole('button', { name: 'Save stream choice' }).waitFor();
   assert.ok((await replay(studentContext, preference)).redirect);
   const liveRanks = release ? await checkReleaseRanks(rankings, base, false) : null;
+  const liveStreamRows = await streamRows(rankings, false);
   await confirm(admin, 'Close submissions');
   await admin.getByRole('heading', { name: 'Placement preview' }).waitFor();
   const reviewed = await admin.getByRole('heading', { name: 'Placement preview' }).locator('..').locator('dl > div').allTextContents();
@@ -222,20 +254,21 @@ try {
   assert.deepEqual(await state(), final);
 
   if (liveRanks) assert.deepEqual(await checkReleaseRanks(rankings, base, true), liveRanks);
+  assert.deepEqual(await streamRows(rankings, true), liveStreamRows);
   await rankings.goto(`${base}/rankings`);
   await rankings.getByText('Published results', { exact: true }).waitFor();
-  await rankings.getByRole('table').getByText('Applicants are tied at the cutoff.', { exact: false }).first().waitFor();
-  await rankings.getByRole('table').getByText('The selection GPA is unavailable.').first().waitFor();
+  await rankings.getByRole('table', { name: 'Student rankings' }).getByText('Applicants are tied at the cutoff.', { exact: false }).first().waitFor();
+  await rankings.getByRole('table', { name: 'Student rankings' }).getByText('The selection GPA is unavailable.').first().waitFor();
   await rankings.getByRole('link', { name: 'Cyber Security' }).click();
   await rankings.getByRole('heading', { name: 'Cyber Security rankings' }).waitFor();
-  const cells = (index: string) => rankings.getByRole('table').getByRole('row').filter({ hasText: index }).getByRole('cell');
+  const cells = (index: string) => rankings.getByRole('table', { name: 'Student rankings' }).getByRole('row').filter({ hasText: index }).getByRole('cell');
   assert.equal(await cells(indices[0]).first().textContent(), '15');
   assert.equal(await cells(indices[1]).first().textContent(), '1');
   await rankings.getByRole('columnheader', { name: 'Selection GPA' }).waitFor();
   await rankings.getByRole('columnheader', { name: 'Semester 3 CGPA' }).waitFor();
   await rankings.getByRole('group', { name: 'Rank by' }).getByText('Semester 3 CGPA', { exact: true }).click();
   await rankings.waitForURL('**/streams/cyber-security?criterion=cgpa_3');
-  await rankings.getByRole('table').getByRole('row').filter({ hasText: indices[0] }).getByText('14', { exact: true }).waitFor();
+  await rankings.getByRole('table', { name: 'Student rankings' }).getByRole('row').filter({ hasText: indices[0] }).getByText('14', { exact: true }).waitFor();
   assert.equal(await cells(indices[1]).first().textContent(), '15');
   await rankings.screenshot({ path: `${output}/specialist-1440.png` });
   for (const width of [320, 390, 768, 1024, 1440]) {
@@ -251,7 +284,7 @@ try {
   await rankings.screenshot({ path: `${output}/specialist-390.png` });
   await rankings.setViewportSize({ width: 1440, height: 900 });
   await rankings.goto(`${base}/streams/ice?criterion=cgpa_3`);
-  await rankings.getByRole('table').getByText('Unavailable', { exact: true }).first().waitFor();
+  await rankings.getByRole('table', { name: 'Student rankings' }).getByText('Unavailable', { exact: true }).first().waitFor();
   await rankings.goto(`${base}/streams/main?criterion=selection_gpa`);
   await rankings.getByText('Ranked by Semester 3 CGPA').waitFor();
   assert.equal(await rankings.getByRole('radio').count(), 0);
@@ -261,6 +294,9 @@ try {
 
   await student.goto(`${base}/dashboard`);
   await student.getByText('Published placement', { exact: true }).waitFor();
+  const provisional = student.getByRole('region', { name: 'Provisional GPAs' });
+  await provisional.getByText('Provisional Current GPA (CGPA)').waitFor();
+  assert.equal(await provisional.locator('dd').first().textContent(), '3.30');
   const before = await Promise.all([
     pool.query('SELECT * FROM published_cohort_ranks ORDER BY student_index, metric').then(({ rows }) => rows),
     pool.query('SELECT * FROM published_results ORDER BY student_index').then(({ rows }) => rows),

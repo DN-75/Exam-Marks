@@ -25,20 +25,20 @@
 
 | Read | Roles and input | Result |
 |---|---|---|
-| `readRegistrationForm` | Guest. | Cohort status, the public module catalog, grade codes, and the Awaiting result option. Shared modules appear once for grade entry with both semester associations. |
-| `readStudentDashboard` | Student. Resolve the subject of the read from the session. | Own result entries by module code, including explicit null for Awaiting result, semester GPAs, current GPA, ranks where available, active preference, placement state, and submission status. While Open, return `gradeRevision` from the same consistent read as the grade entries. While Closed and awaiting publication, show private GPA results and publication status. In Published, source final ranking and placement values from the snapshot. |
-| `readCohortRankings` | Student. Optional `metric` is `sgpa_1`, `sgpa_2`, `sgpa_3`, or `cgpa_3`. Default `cgpa_3`. | Cohort status and selected metric. When Open or Published, return rows with the selected GPA, matching rank, assignment or pending reason, and the allowed identity fields. In Published, include `publishedAt`. |
-| `readStreamRankings` | Student. Required stream slug `dse`, `cyber-security`, `ice`, or `main`. Optional `criterion` is `selection_gpa` or `cgpa_3`. | Cohort status and, when Published, ordered rows for students assigned to the stream. Specialist rows carry selection GPA and Semester 3 CGPA with the rank for the active criterion. Main rows carry CGPA and its rank. Apply BR-08 to identifiers. An unknown stream slug returns 404. |
+| `readRegistrationForm` | Guest. | Cohort status, the public module catalog, grade codes, Medical absence, and the Awaiting result option. Shared modules appear once for grade entry with both semester associations. |
+| `readStudentDashboard` | Student. Resolve the subject of the read from the session. | Own result entries by module code, including explicit null for Awaiting result, semester GPAs, current GPA, ranks where available, a private `provisional` object with `current` and `semesters` values for calculable provisional metrics, selection GPAs for DSE, Cyber Security, and ICE calculated from the student's accepted grades, active preference, placement state, and submission status. Return null for `provisional` when no provisional metric can be shown. While Open, return `gradeRevision` from the same consistent read as the grade entries. While Closed and awaiting publication, show private GPA results and publication status. In Published, source final ranking and placement values from the snapshot. |
+| `readCohortRankings` | Student. Optional `metric` is `sgpa_1`, `sgpa_2`, `sgpa_3`, or `cgpa_3`. Default `cgpa_3`. | Cohort status and selected metric. When Open or Published, return rows with the selected GPA, matching rank, assignment or pending reason, and the allowed identity fields. Include the student count for each estimated or published stream. In Published, include `publishedAt`. |
+| `readStreamRankings` | Student. Required stream slug `dse`, `cyber-security`, `ice`, or `main`. Optional `criterion` is `selection_gpa` or `cgpa_3`. | Cohort status and, while Open, ordered rows for students estimated to place in the stream. When Published, return ordered rows from the saved stream assignment. Include the student count for each estimated or published stream. Specialist rows carry selection GPA and Semester 3 CGPA with the rank for the active criterion. Main rows carry CGPA and its rank. Apply BR-08 to identifiers. An unknown stream slug returns 404. |
 | `readAdminControls` | Admin. | Cohort status, positive integer `statusRevision`, `closedAt`, `publishedAt` when applicable, and the two shared visibility settings. While Open, include readiness counts `rosterSize`, `registeredStudents`, `missingPreferenceStudents`, and `awaitingResultEntries`. While Closed, include a `publicationPreview` with `includedStudents`, `assignedCounts` keyed by all four stream values, and `pendingCounts` keyed by both pending reasons. If only the preview calculation fails, return a null preview with the current status and revision so Reopen remains available. Read the relevant counts and revision from one consistent view. |
 
-When rank data is unavailable for the cohort's current status, return the status and an empty list. For a published stream with zero assigned students, return a published result with zero rows. When an otherwise included student has an unavailable GPA for the active criterion, retain their row after ranked rows with rank null. Invalid query metrics or criteria fall back to the applicable default. Rank lists carry aggregate results, placement information, and permitted identifiers.
+When rank data is unavailable for the cohort's current status, return the status and an empty list. For an Open or Published stream with zero placements, return its status with zero rows. When an otherwise included student has an unavailable GPA for the active criterion, retain their row after ranked rows with rank null. Invalid query metrics or criteria fall back to the applicable default. Rank lists carry aggregate results, placement information, and permitted identifiers.
 
 ## Server actions
 
 ### registerStudent
 
 - **Roles:** Guest.
-- **Request:** Required `name` (string), `indexNumber` (string), `password` (string), and `grades` (list of `moduleCode` and `grade` pairs). Require exactly one pair for every approved module. Each pair must contain a `grade` field with an approved grade code or explicit `null` for Awaiting result. Reject blank or missing fields and unknown or duplicate module codes.
+- **Request:** Required `name` (string), `indexNumber` (string), `password` (string), and `grades` (list of `moduleCode` and `grade` pairs). Require exactly one pair for every approved module. Each pair must contain a `grade` field with an approved grade code, `medical_absence`, or explicit `null` for Awaiting result. Reject blank or missing fields and unknown or duplicate module codes.
 - **Success:** Create the account and all 21 module records together. Navigate to `/sign-in`.
 - **Errors:** `INVALID_INPUT` for incomplete or invalid fields, including passwords outside 8–128 characters. `REGISTRATION_UNAVAILABLE` covers ineligible and already registered indices. `SUBMISSIONS_CLOSED` covers registration outside Open. `RATE_LIMITED` covers exhausted registration attempts. Use `INTERNAL_ERROR` if the throttle cannot be checked.
 - **Rules:** BR-01, BR-03, BR-04. Normalize the index. Apply both validation and registration throttling to direct action calls. Preserve non-password fields if the student retries after a limit.
@@ -63,7 +63,7 @@ When rank data is unavailable for the cohort's current status, return the status
 - **Request:** Required `grades` list using the same complete module-code and grade pairs as `registerStudent`, and `gradeRevision` (positive integer) from the dashboard read used to open the form. Resolve ownership from the session.
 - **Success:** Persist the accepted grade changes and increment the revision atomically. Refresh the dashboard with the new grade set and revision. Affected rankings use the new values on their next read.
 - **Errors:** `INVALID_INPUT`, `SUBMISSIONS_CLOSED`, `GRADE_FORM_STALE`. Check closure before the revision comparison under the cohort lock. A revision mismatch while Open returns `GRADE_FORM_STALE` and preserves the saved grades. Require a fresh form read before another save.
-- **Rules:** BR-02, BR-03, BR-04, BR-06, BR-07. Keep one entry per shared module. Replace Awaiting result with its released grade while Open, and follow the domain's unavailable-metric rules for entries still awaiting a result.
+- **Rules:** BR-02, BR-03, BR-04, BR-06, BR-07. Keep one entry per module code. Replace Awaiting result with its released grade while Open, and follow the domain's unavailable-metric rules for entries still awaiting a result.
 
 ### saveStreamPreference
 
@@ -118,7 +118,7 @@ When rank data is unavailable for the cohort's current status, return the status
 | Role | Start | Navigation |
 |---|---|---|
 | Guest | `/sign-in` | Sign in and Register. |
-| Student | `/dashboard` | Dashboard, Rankings, and Sign out. Published stream lists are linked from Rankings. |
+| Student | `/dashboard` | Dashboard, Rankings, and Sign out. Stream lists are linked from Rankings while Open or Published. |
 | Standalone admin | `/admin` | Admin and Sign out. |
 | Promoted student | `/dashboard` | Student navigation plus Admin. |
 
@@ -150,14 +150,14 @@ Guests accessing a protected page go to `/sign-in`. Signed-in users without the 
 
 - **Roles and purpose:** Student view for private grades, GPAs, ranks, and individual placement (F-02, F-03, F-04, F-05).
 - **Calls:** `readStudentDashboard`, `saveGrades`, `saveStreamPreference`.
-- **Sections:** Own results, Semester GPA and CGPA ranks, one stream preference control, and placement and cohort status. Show Awaiting result on the student's corresponding grade rows and Unavailable for affected metrics, with help that follows the cohort state.
+- **Sections:** Own results, Semester GPA and CGPA ranks, one stream preference control, selection GPAs with calculation explanations for all three specialist streams, and placement and cohort status. Show Awaiting result or Medical absence on the corresponding grade rows. Show Unavailable for affected complete metrics and show calculable partial values in the Provisional GPAs section. Under the three semester GPA rows, show how Current GPA gives each semester equal weight and uses the unrounded values. Use help that follows the cohort state.
 - **Flow and states:** While Open, edit grades or replace the stream choice and refresh the displayed results. If a grade form is outdated, keep its unsaved values visible for reference until the student chooses to reload. Load the current saved entries and let the student review and reapply their changes before saving again. Show no submitted preference until the student chooses one, alongside any estimated Main placement. Grades and preference become read-only after closure. Show the published result when available, including any Pending reason. Handle unavailable scores, validation errors, and a concurrent closure.
 
 ### /rankings
 
 - **Roles and purpose:** Student view of the full cohort ranks and placements (F-03, F-04, F-05).
 - **Calls:** `readCohortRankings` with the selected `metric` query value.
-- **Sections:** Cohort status, four GPA metrics, table, and links to published stream lists. Mark the viewer's row as **You**. Stream labels pair text with the stream color.
+- **Sections:** Cohort status, four GPA metrics, table, and four stream tabs with student counts while Open or Published. Mark the viewer's row as **You**. Stream labels pair text with the stream color.
 - **Flow and states:** Default to Current GPA. Selecting another metric refreshes the displayed GPA, rank, and order. Show live results while Open, a waiting state between closure and publication, then the published snapshot. Handle loading, an empty cohort list, unavailable GPAs, and read errors.
 
 ### /streams/[stream]
@@ -165,7 +165,7 @@ Guests accessing a protected page go to `/sign-in`. Signed-in users without the 
 - **Roles and purpose:** Student view of the final ranks and GPAs within one assigned stream (F-05).
 - **Calls:** `readStreamRankings` with the path slug and optional `criterion` query value.
 - **Sections:** Stream label, rank table, and switcher for specialists. Each specialist list shows both GPAs. Main shows CGPA. Use the shared visibility settings and highlight the viewer's row when present.
-- **Flow and states:** Specialist lists default to Selection GPA. Switching criterion changes both the row order and the rank displayed for that criterion. Main uses Semester 3 CGPA. Show a pre-publication state until the snapshot is available, and distinguish an empty published stream from an invalid slug. Handle loading and read errors.
+- **Flow and states:** Specialist lists default to Selection GPA. Switching criterion changes both the row order and the rank displayed for that criterion. Main uses Semester 3 CGPA. Show live groups while Open and saved groups when Published. Show a waiting state in Setup and Closed. Distinguish an empty stream from an invalid slug. Provide stream tabs with student counts to switch between stream lists while Open or Published. Handle loading and read errors.
 
 ### /admin
 

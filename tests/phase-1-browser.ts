@@ -49,11 +49,12 @@ try {
   await page.screenshot({ path: `${output}/register-1440.png` });
   await page.getByLabel('Name', { exact: true }).fill('Synthetic Phase One Student');
   await submit(page, index, password);
-  await page.getByText('Select a grade or Awaiting result for Mathematics.', { exact: true }).waitFor();
+  await page.getByText('Choose a result option for Mathematics.', { exact: true }).waitFor();
   const selects = await page.locator('select').all();
   assert.equal(selects.length, 21);
   for (const select of selects) await select.selectOption('B+');
   await page.locator('#grade-EL1030').selectOption('awaiting');
+  await page.locator('#grade-CE1023').selectOption({ label: 'Medical absence' });
   for (const length of [7, 129]) {
     await submit(page, index, '🧪'.repeat(length));
     await page.getByText('Enter a password with 8 to 128 characters.', { exact: true }).waitFor();
@@ -107,16 +108,42 @@ try {
   await page.getByRole('heading', { name: 'Your grades' }).waitFor();
   const summary = page.getByRole('region', { name: 'Your GPAs and ranks' });
   const gpaRows = summary.locator('dl > div').filter({ has: page.locator('dt').filter({ hasText: /GPA/ }) });
-  assert.equal(await gpaRows.getByText('Unavailable', { exact: true }).count(), 3);
-  await summary.getByText('3.30', { exact: true }).waitFor();
+  assert.equal(await gpaRows.getByText('Unavailable', { exact: true }).count(), 2);
+  await summary.getByText('3.30', { exact: true }).first().waitFor();
+  await page.getByText('Medical absence', { exact: true }).waitFor();
+  const provisional = page.getByRole('region', { name: 'Provisional GPAs' });
+  const current = provisional.locator('div').filter({ hasText: 'Provisional Current GPA' });
+  assert.equal(await current.locator('dd').textContent(), '3.14');
+  const firstSemester = gpaRows.filter({ has: page.getByText('Semester 1 GPA', { exact: true }) });
+  assert.equal(await firstSemester.locator('dd').textContent(), '2.83');
+  const semester = provisional.locator('div').filter({ hasText: 'Provisional Semester 2 GPA' });
+  assert.equal(await semester.locator('dd').textContent(), '3.30');
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (width === 390) await summary.screenshot({ path: `${output}/provisional-390.png` });
+  }
+  const ranks = await context.newPage();
+  await ranks.setViewportSize({ width: 1440, height: 900 });
+  await ranks.goto(`${first}/rankings`);
+  const rankRow = ranks.getByRole('table', { name: 'Student rankings' }).locator('tbody tr[data-viewer]');
+  await rankRow.waitFor();
+  assert.equal(await rankRow.getByRole('cell', { name: 'Unavailable', exact: true }).count(), 2);
+  const rankHtml = await ranks.content();
+  assert.doesNotMatch(rankHtml, /medical_absence|Medical absence|Provisional GPAs/);
+  await ranks.close();
   await page.getByRole('link', { name: 'Edit grades' }).click();
   const stale = await context.newPage();
   await stale.goto(`${first}/dashboard?edit=1`);
   await stale.locator('#grade-EL1030').selectOption('C');
   await page.locator('#grade-EL1030').selectOption('A');
+  assert.equal(await page.locator('#grade-CE1023').inputValue(), 'medical_absence');
+  await page.locator('#grade-CE1023').selectOption('B+');
   await page.getByRole('button', { name: 'Save grades' }).click();
   await page.getByRole('status').filter({ hasText: 'Grades saved' }).waitFor();
-  for (const score of ['3.35', '3.34', '3.30', '3.33']) await summary.getByText(score, { exact: true }).waitFor();
+  for (const score of ['3.38', '3.33']) await summary.getByText(score, { exact: true }).waitFor();
+  assert.equal(await firstSemester.locator('dd').textContent(), '3.30');
+  assert.equal(await provisional.count(), 0);
 
   await stale.getByRole('button', { name: 'Save grades' }).click();
   await stale.getByRole('alert').filter({ hasText: 'Your grades changed' }).waitFor();
@@ -146,7 +173,7 @@ try {
   } finally {
     await pool.query("UPDATE cohort SET status = 'Open', closed_at = NULL, status_revision = status_revision + 1 WHERE id = 1");
   }
-  console.log('Verified registration, 200-attempt burst, concurrent claim, shared GPA recalculation, owner isolation, stale edit recovery and closed-cohort write guards.');
+  console.log('Verified registration, 200-attempt burst, concurrent claim, semester GPA recalculation, owner isolation, stale edit recovery and closed-cohort write guards.');
 } finally {
   await browser.close();
   await pool.end();

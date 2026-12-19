@@ -1,6 +1,6 @@
 'use client';
 
-import { awaitingOption, gradeHelp, gradePoints, type Module } from '@/domain/grades';
+import { awaitingOption, gradeHelp, gradeLabel, gradePoints, type Module } from '@/domain/grades';
 
 export function GradeFields({ modules, values, onChange, errors }: {
   modules: Module[];
@@ -27,7 +27,7 @@ export function GradeFields({ modules, values, onChange, errors }: {
                   aria-describedby={errors?.[code] ? `error-${code}` : undefined}>
                   <option value="">Select a grade</option>
                   <option value={awaitingOption}>Awaiting result</option>
-                  {Object.keys(gradePoints).map((grade) => <option key={grade}>{grade}</option>)}
+                  {Object.keys(gradePoints).map((grade) => <option key={grade} value={grade}>{gradeLabel(grade)}</option>)}
                 </select>
                 {errors?.[code] && <p id={`error-${code}`} className="text-sm text-danger sm:col-span-2">{errors[code]}</p>}
               </div>

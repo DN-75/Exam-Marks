@@ -1,7 +1,7 @@
 import { AccessDenied } from '@/components/access-denied';
-import { parseMetric, streamNames, streamSlugs } from '@/domain/standings';
+import { parseMetric } from '@/domain/standings';
 import { formatCohortDate } from '@/domain/lifecycle';
-import Link from 'next/link';
+import { StreamRankingsLinks } from './stream-links';
 import { requireAccount } from '@/server/account';
 import { readCohortRankings } from '@/server/rankings';
 import { logSubmissionFailure } from '@/server/submission-errors';
@@ -38,14 +38,7 @@ export default async function RankingsPage({ searchParams }: PageProps<'/ranking
         <p>Placements are unofficial estimates based on student submissions.</p>
         <p>GPAs are shown to two decimal places. Ranks use the full calculated values.</p>
       </div>
-      {results.status === 'Published' && <nav aria-labelledby="stream-rankings-heading" className="space-y-2">
-        <h2 id="stream-rankings-heading">Stream rankings</h2>
-        <ul className="flex flex-wrap gap-x-5">
-          {Object.entries(streamSlugs).map(([slug, stream]) => <li key={slug}>
-            <Link className="text-link inline-flex min-h-11 items-center text-sm" href={`/streams/${slug}`}>{streamNames[stream]}</Link>
-          </li>)}
-        </ul>
-      </nav>}
+      <StreamRankingsLinks counts={results.streamCounts} />
       {results.rows.length ? <RankResults {...results} view={results.status === 'Published' ? 'published' : 'live'} />
         : <p>{results.status === 'Published' ? 'No student results were included in this publication.' : 'No rankings yet. They will appear when students submit their grades.'}</p>}
     </>}

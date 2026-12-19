@@ -18,7 +18,7 @@ export function RankResults({ rows, showNames, showIndexNumbers, view = 'live' }
   const placementLabel = view === 'published' ? 'Stream placement' : 'Estimated stream';
   return <>
     <div className="hidden overflow-hidden rounded-panel border border-rule bg-surface md:block">
-      <table className="w-full table-fixed border-collapse text-sm">
+      <table aria-label="Student rankings" className="w-full table-fixed border-collapse text-sm">
         <thead className="bg-surface-muted text-left text-[0.8125rem] text-secondary">
           <tr>
             <th scope="col" className="w-24 p-3 text-right font-medium">Rank</th>

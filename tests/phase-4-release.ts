@@ -70,7 +70,7 @@ export async function checkReleaseRanks(page: Page, base: string, published: boo
   for (const metric of ['cgpa_3', 'sgpa_1', 'sgpa_2', 'sgpa_3']) {
     await page.goto(base + '/rankings?metric=' + metric);
     await page.getByText(published ? 'Published results' : 'Live estimates', { exact: true }).waitFor();
-    const rows = await page.getByRole('table').locator('tbody tr').evaluateAll((elements) =>
+    const rows = await page.getByRole('table', { name: 'Student rankings' }).locator('tbody tr').evaluateAll((elements) =>
       elements.map((element) => Array.from(element.querySelectorAll('td')).slice(0, 4).map((cell) => cell.textContent?.trim())));
     assert.equal(rows.length, 200, metric);
     assert.equal(new Set(rows.map((row) => row[2]?.split(' · ')[0])).size, 200, metric);

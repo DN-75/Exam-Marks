@@ -8,6 +8,10 @@ const synthetic = process.argv.includes('--synthetic');
 await runOperator(async (client) => {
   const curriculum = await readFile(new URL('../db/seeds/curriculum.sql', import.meta.url), 'utf8');
   await client.query('SELECT pg_advisory_xact_lock(384124, 2)');
+  const { rows: [cohort] } = await client.query<{ status: string }>('SELECT status FROM cohort WHERE id = 1 FOR UPDATE');
+  if (cohort?.status === 'Published' || cohort?.status === 'Closed') {
+    throw new Error('Seed the curriculum only while the cohort is in Setup or Open.');
+  }
   await client.query(curriculum);
 
   const { rows: [counts] } = await client.query<{ modules: number; offerings: number; credits: number[] }>(`
@@ -15,17 +19,16 @@ await runOperator(async (client) => {
       (SELECT count(*)::int FROM module_offerings) AS offerings,
       ARRAY(SELECT sum(gpa_credits)::int FROM module_offerings GROUP BY semester ORDER BY semester) AS credits
   `);
-  if (counts.modules !== 21 || counts.offerings !== 23 || counts.credits.join(',') !== '15,18,23') {
-    throw new Error('The database does not match the approved 21 modules, 23 offerings, and credit totals of 15, 18, 23.');
+  if (counts.modules !== 21 || counts.offerings !== 21 || counts.credits.join(',') !== '14,17,25') {
+    throw new Error('The database does not match the approved 21 modules, 21 offerings, and credit totals of 14, 17, 25.');
   }
-  if (!synthetic) return 'Seeded 21 modules, 23 offerings, and semester credit totals 15, 18, 23.';
+  if (!synthetic) return 'Seeded 21 modules, 21 offerings, and semester credit totals 14, 17, 25.';
 
-  const { rows: [cohort] } = await client.query<{ status: string }>('SELECT status FROM cohort WHERE id = 1 FOR UPDATE');
   const { rows: [existing] } = await client.query<{ unfamiliar: boolean }>(`
     SELECT EXISTS (SELECT 1 FROM roster_entries WHERE index_number NOT IN ('249901A', '249902B', '249903C'))
       OR EXISTS (SELECT 1 FROM accounts WHERE student_index IS NULL AND login_identifier <> 'SYNTHETIC-ADMIN') AS unfamiliar
   `);
-  if (existing.unfamiliar || !['Setup', 'Open'].includes(cohort.status)) {
+  if (existing.unfamiliar) {
     throw new Error('Use a separate synthetic database in Setup or Open.');
   }
 

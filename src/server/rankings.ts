@@ -15,6 +15,15 @@ type RankIdentity = {
 };
 export type RankRow = RankIdentity & { placement: Placement };
 export type StreamRankRow = RankIdentity & { selection: string | null };
+export type StreamCounts = Partial<Record<Stream, number>>;
+
+function countStreams(placements: Iterable<Placement>): StreamCounts {
+  const counts: StreamCounts = {};
+  for (const { stream } of placements) {
+    if (stream) counts[stream] = (counts[stream] ?? 0) + 1;
+  }
+  return counts;
+}
 
 type Visibility = { showNames: boolean; showIndexNumbers: boolean };
 type RankCohort = Visibility & { status: CohortStatus; publishedAt: Date | null };
@@ -63,7 +72,10 @@ export async function readCohortRankings(metric: Metric) {
         gpa: formatStoredGpa(row.gpa_numerator, row.gpa_denominator), placement: storedPlacement(row),
       });
     }
-    return { ...cohort, publishedAt: cohort.publishedAt?.toISOString() ?? null, rows, metric };
+    return {
+      ...cohort, publishedAt: cohort.publishedAt?.toISOString() ?? null, rows, metric,
+      streamCounts: countStreams(rows.map(({ placement }) => placement)),
+    };
   });
 }
 
@@ -76,6 +88,16 @@ export async function readStreamRankings(stream: Stream, requested: StreamCriter
     if (!cohort) throw new Error('Cohort has not been seeded.');
     const criterion = stream === 'Main' ? 'cgpa_3' : requested;
     let rows: StreamRankRow[] = [];
+    let streamCounts: StreamCounts = {};
+    if (cohort.status === 'Open') {
+      const standings = await loadStandings(client, undefined, cohort.showNames);
+      streamCounts = countStreams(standings.placements.values());
+      rows = standings.rankStream(stream, criterion).map(({ entry, rank }) => ({
+        ...projectRankIdentity(cohort, entry.index, entry.name, viewer), rank,
+        gpa: formatGpa(entry.scores.cgpa_3),
+        selection: stream === 'Main' ? null : formatGpa(entry.selection),
+      }));
+    }
     if (cohort.status === 'Published') {
       const { rows: saved } = await client.query<{
         index: string; name: string | null; rank: number | null; gpa_numerator: string | null; gpa_denominator: string | null;
@@ -89,12 +111,18 @@ export async function readStreamRankings(stream: Stream, requested: StreamCriter
         WHERE r.cohort_id = 1 AND m.metric = 'cgpa_3' AND r.assigned_stream = $1
         ORDER BY rank NULLS LAST, r.student_index
       `, [stream, cohort.showNames, criterion === 'selection_gpa']);
+      const totals = await client.query<{ stream: Stream; count: number }>(`
+        SELECT assigned_stream AS stream, count(*)::int AS count
+        FROM published_results WHERE cohort_id = 1 AND assigned_stream IS NOT NULL
+        GROUP BY assigned_stream
+      `);
+      streamCounts = Object.fromEntries(totals.rows.map(({ stream, count }) => [stream, count]));
       rows = saved.map((row) => ({
         ...projectRankIdentity(cohort, row.index, row.name, viewer), rank: row.rank,
         gpa: formatStoredGpa(row.gpa_numerator, row.gpa_denominator),
         selection: formatStoredGpa(row.selection_gpa_numerator, row.selection_gpa_denominator),
       }));
     }
-    return { ...cohort, publishedAt: cohort.publishedAt?.toISOString() ?? null, rows, criterion };
+    return { ...cohort, publishedAt: cohort.publishedAt?.toISOString() ?? null, rows, criterion, streamCounts };
   });
 }

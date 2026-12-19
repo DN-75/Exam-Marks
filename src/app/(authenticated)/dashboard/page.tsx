@@ -8,6 +8,8 @@ import { PlacementLabel } from '@/components/placement-label';
 import { streamNames } from '@/domain/standings';
 import { StreamForm } from './stream-form';
 import { formatCohortDate } from '@/domain/lifecycle';
+import { gradeLabel } from '@/domain/grades';
+import { SelectionGpas } from './selection-gpas';
 
 export const metadata = { title: 'Dashboard' };
 
@@ -53,6 +55,24 @@ export default async function DashboardPage({ searchParams }: PageProps<'/dashbo
                 <dt>Semester {index + 1} GPA</dt><dd className={gpa ? 'font-medium' : 'text-muted'}>{gpa ?? 'Unavailable'}</dd>
               </div>)}
             </dl>
+            <section aria-labelledby="current-gpa-calculation" className="space-y-2 border-t border-rule py-4 text-sm">
+              <h2 id="current-gpa-calculation" className="text-base">How Current GPA is calculated</h2>
+              <p className="figures font-medium">(Semester 1 GPA + Semester 2 GPA + Semester 3 GPA) ÷ 3</p>
+              <p className="text-secondary">Each semester has equal weight. We use the unrounded semester GPAs and round the result to two decimal places.</p>
+              {data.current === null && <p className="text-secondary">All three semester GPAs are needed for this calculation.</p>}
+            </section>
+            {data.provisional && <section aria-labelledby="provisional-gpas" className="border-t border-rule pt-4">
+              <h2 id="provisional-gpas" className="text-base">Provisional GPAs</h2>
+              <p className="my-2 text-sm text-secondary">Based on your saved results so far. Provisional GPAs are for your reference.</p>
+              <dl className="figures">
+                {data.provisional.current !== null && <div className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <dt>Provisional Current GPA (CGPA)</dt><dd className="font-medium">{data.provisional.current}</dd>
+                </div>}
+                {data.provisional.semesters.map((gpa, index) => gpa !== null && <div key={index} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <dt>Provisional Semester {index + 1} GPA</dt><dd className="font-medium">{gpa}</dd>
+                </div>)}
+              </dl>
+            </section>}
             {(data.status === 'Open' || data.status === 'Published') && <Link href="/rankings" className="text-link mt-1 inline-flex min-h-11 items-center text-sm">View cohort rankings</Link>}
           </section>
           <section aria-labelledby="stream-heading" className="min-w-0 space-y-4 rounded-panel border border-rule bg-surface p-4 sm:p-6 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1">
@@ -70,6 +90,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/dashbo
               : <p className="text-sm text-secondary">{data.preference ? streamNames[data.preference] : 'Unavailable'}</p>}
             {data.status === 'Closed' && <p className="text-sm text-secondary">The final rankings are awaiting publication.</p>}
           </section>
+          <SelectionGpas scores={data.selectionGpas} communicationSkills={data.communicationSkills} />
           <section className="rounded-panel border border-rule bg-surface p-4 sm:p-6 lg:col-span-8 lg:col-start-1">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2>Your grades</h2>
@@ -77,15 +98,15 @@ export default async function DashboardPage({ searchParams }: PageProps<'/dashbo
             </div>
             <p className="mb-4 text-sm text-secondary">Your individual grades are visible only to you.</p>
             {awaiting && <p className="mb-5 text-sm text-secondary">{closed
-              ? 'The affected GPAs and ranks are unavailable because these results were still awaiting release when submissions closed.'
-              : 'Enter released grades before submissions close so we can calculate the affected GPAs and ranks.'}</p>}
+              ? 'The affected complete GPAs and ranks are unavailable because these results were still awaiting release when submissions closed.'
+              : 'Enter released grades before submissions close so we can calculate the affected complete GPAs and ranks.'}</p>}
             {edit === '1' && revision !== null ? <GradeEditor key={revision} modules={data.modules} grades={data.grades} revision={revision} />
               : <dl className="text-sm">{data.modules.map(({ code, name, semesters }) => (
                 <div key={code} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-t border-rule py-3">
                   <dt><span className="figures mr-2 text-muted">{code}</span>{name}
                     <span className="block text-[0.8125rem] text-muted">{semesters.length > 1 ? `Semesters ${semesters.join(' and ')}` : `Semester ${semesters[0]}`}</span>
                   </dt>
-                  <dd className="text-right font-medium">{data.grades[code] ?? 'Awaiting result'}</dd>
+                  <dd className="text-right font-medium">{gradeLabel(data.grades[code] ?? 'Awaiting result')}</dd>
                 </div>
               ))}</dl>}
           </section>

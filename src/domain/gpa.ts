@@ -36,6 +36,11 @@ export function calculateGpas(offerings: Offering[], grades: ReadonlyMap<string,
   return { semesters, current: averageGpa(semesters) };
 }
 
+export function calculateProvisionalGpas(offerings: Offering[], grades: ReadonlyMap<string, Grade | null>) {
+  const { semesters } = calculateGpas(offerings.filter(({ code }) => grades.get(code) !== null), grades);
+  return { semesters, current: averageGpa(semesters.filter((gpa) => gpa !== null)) };
+}
+
 export function formatGpa(gpa: Gpa | null): string | null {
   if (!gpa) return null;
   const rounded = (200n * gpa.numerator + gpa.denominator) / (2n * gpa.denominator);

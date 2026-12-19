@@ -43,10 +43,10 @@ The project is at the specification stage. T-01 and T-02 establish the applicati
 
 ## Data and access guarantees
 
-- **BR-01, BR-03.** Claim only an approved roster index. Create the account and all required module entries together. Accept a grade or explicit Awaiting result for each standard module, and preserve the credit split for shared modules.
-- **BR-02, BR-08, BR-09.** Enforce ownership, student access, and admin roles on the server. Build rank-list responses from the permitted fields before sending them to the browser.
+- **BR-01, BR-03.** Claim only an approved roster index. Create the account and all required module entries together. Accept a grade, Medical absence, or explicit Awaiting result for each standard module, and apply the approved semester credit assignments.
+- **BR-02, BR-08, BR-09.** Enforce ownership, student access, and admin roles on the server. Build cohort and stream rank-list responses from the permitted fields before sending them to the browser.
 - **BR-04, BR-10.** Check cohort status inside the protected write transaction. Only admins may reopen a Closed cohort before publication. Serialize reopening and publication against the current closure. Publication commits all final results together and Published is terminal.
-- **BR-06, BR-07.** Keep exact GPA comparisons for ties and allocation. Apply the approved Pending and Main fallback rules.
+- **BR-06, BR-07.** Keep exact GPA comparisons for ties and allocation. Use provisional GPAs only on the private dashboard. Apply the approved Pending and Main fallback rules.
 - Keep the roster workbook private. Import approved index numbers through the operator command and use synthetic records in previews and tests.
 
 ## Changing a decision

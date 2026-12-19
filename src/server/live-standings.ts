@@ -1,6 +1,6 @@
 import 'server-only';
 import type { PoolClient } from 'pg';
-import { allocatePlacements, computeScores, rankScores, type Metric, type Stream } from '@/domain/standings';
+import { allocatePlacements, computeScores, rankScores, type Metric, type Stream, type StreamCriterion } from '@/domain/standings';
 import type { Grade, Offering } from '@/domain/grades';
 import { readOfferings } from '@/db/submissions';
 
@@ -20,9 +20,15 @@ export async function loadStandings(client: PoolClient, offerings?: Offering[], 
   const students = rows.map(({ grades, ...student }) => ({
     ...student, ...computeScores(catalog, new Map(Object.entries(grades)), student.preference),
   }));
+  const placements = allocatePlacements(students);
   return {
     students,
-    placements: allocatePlacements(students),
+    placements,
     rank: (metric: Metric) => rankScores(students, ({ scores }) => scores[metric]),
+    rankStream: (stream: Stream, criterion: StreamCriterion) => {
+      const assigned = students.filter(({ index }) => placements.get(index)?.stream === stream);
+      return rankScores(assigned, ({ scores, selection }) => criterion === 'selection_gpa' && stream !== 'Main'
+        ? selection : scores.cgpa_3);
+    },
   };
 }

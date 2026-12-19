@@ -26,7 +26,7 @@ async function signIn(context: BrowserContext, login: string, password: string, 
 }
 
 function tableRow(page: Page, index: string) {
-  return page.getByRole('table').getByRole('row').filter({ hasText: index });
+  return page.getByRole('table', { name: 'Student rankings' }).getByRole('row').filter({ hasText: index });
 }
 
 async function readRank(page: Page, index: string) {
@@ -97,7 +97,7 @@ try {
   assert.equal(await readRank(rankings, indices[19]), '17');
   assert.equal((await tableRow(rankings, indices[18]).getByRole('cell').allTextContents())[2], '3.32');
   assert.equal((await tableRow(rankings, indices[19]).getByRole('cell').allTextContents())[2], '3.32');
-  await rankings.getByRole('table').getByText('You', { exact: true }).waitFor();
+  await rankings.getByRole('table', { name: 'Student rankings' }).getByText('You', { exact: true }).waitFor();
   for (const [metric, a, b] of [['sgpa_1', '16', '16'], ['sgpa_2', '16', '17'], ['sgpa_3', '17', '16'], ['cgpa_3', '16', '17']]) {
     await rankings.getByLabel('Rank by').selectOption(metric);
     await rankings.waitForURL(`**/rankings?metric=${metric}`);
@@ -142,6 +142,10 @@ try {
     const action = actionRequest();
     await admin.getByRole('button', { name: 'Save visibility settings' }).click();
     const request = await action;
+    const saved = await request.response();
+    assert.ok(saved);
+    assert.ok(saved.ok());
+    await saved.finished();
     await admin.getByRole('status').filter({ hasText: 'Rank list visibility updated.' }).waitFor();
     if (showNames && showIndices) await tryAdminAction(studentContext, request);
     const response = await studentContext.request.get(`${base}/rankings`);
@@ -154,8 +158,8 @@ try {
     assert.equal(await rankings.getByRole('columnheader', { name: 'Name', exact: true }).count(), showNames ? 1 : 0);
     assert.equal(await rankings.getByRole('columnheader', { name: 'Index number', exact: true }).count(), showIndices ? 1 : 0);
     if (!showNames && !showIndices) {
-      await rankings.getByRole('table').getByText('Student', { exact: true }).first().waitFor();
-      await rankings.getByRole('table').getByText('You', { exact: true }).waitFor();
+      await rankings.getByRole('table', { name: 'Student rankings' }).getByText('Student', { exact: true }).first().waitFor();
+      await rankings.getByRole('table', { name: 'Student rankings' }).getByText('You', { exact: true }).waitFor();
     }
   }
   await admin.getByLabel('Student index number').fill('249999Z');

@@ -11,7 +11,7 @@ export const offeringsSql = `
 
 export async function readOfferings(client: Pick<PoolClient, 'query'>) {
   const { rows } = await client.query<Offering>(offeringsSql);
-  if (rows.length !== 23 || new Set(rows.map(({ code }) => code)).size !== 21) throw new Error('Curriculum is incomplete.');
+  if (new Set(rows.map(({ code }) => code)).size !== 21) throw new Error('Curriculum is incomplete.');
   return rows;
 }
 

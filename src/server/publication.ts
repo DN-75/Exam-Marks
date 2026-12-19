@@ -1,7 +1,7 @@
 import 'server-only';
 import type { PoolClient } from 'pg';
 import { loadStandings } from './live-standings';
-import { metricLabels, rankScores, streamNames, type Metric, type Placement, type Stream } from '@/domain/standings';
+import { metricLabels, streamNames, type Metric, type Placement, type Stream } from '@/domain/standings';
 import type { PublicationPreview } from '@/domain/lifecycle';
 
 type Standings = Awaited<ReturnType<typeof loadStandings>>;
@@ -31,10 +31,9 @@ export async function writePublication(client: PoolClient, adminId: string) {
   const selectionRanks = new Map<string, number | null>();
   const cgpaRanks = new Map<string, number | null>();
   for (const stream of Object.keys(streamNames) as Stream[]) {
-    const assigned = standings.students.filter(({ index }) => requirePlacement(standings, index).stream === stream);
-    for (const { entry, rank } of rankScores(assigned, ({ scores }) => scores.cgpa_3)) cgpaRanks.set(entry.index, rank);
+    for (const { entry, rank } of standings.rankStream(stream, 'cgpa_3')) cgpaRanks.set(entry.index, rank);
     if (stream !== 'Main') {
-      for (const { entry, rank } of rankScores(assigned, ({ selection }) => selection)) selectionRanks.set(entry.index, rank);
+      for (const { entry, rank } of standings.rankStream(stream, 'selection_gpa')) selectionRanks.set(entry.index, rank);
     }
   }
 

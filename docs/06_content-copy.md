@@ -32,7 +32,8 @@
 | Shared module label | Semesters {first semester} and {second semester} |
 | Grade option labels | Use the grade codes from the domain grading table. Show the meanings of `I-we`, `I-ca`, `N`, and `W` in the grade help. |
 | Unreleased grade option and read-only label | Awaiting result |
-| Grade help | `I-we` means incomplete written exam. `I-ca` means incomplete continuous assessments. `N` means academic concession. `W` means withdrawn. |
+| Medical absence option and read-only label | Medical absence |
+| Grade help | `I-we` means incomplete written exam. `I-ca` means incomplete continuous assessments. `N` means academic concession. `W` means withdrawn. Medical absence counts as zero points and includes the module’s credits in your GPA. |
 | Current GPA definition | Current GPA (CGPA) is the average of the Semester GPAs through Semester 3. |
 | Ranking precision help | GPAs are shown to two decimal places. Ranks use the full calculated values. |
 | GPA or rank with no calculable score | Unavailable |
@@ -79,7 +80,7 @@ The route redirects after resolving the session. Use the loading and error text 
 | Instructions | Enter your details and grades for Semesters 1–3. Use the grades on your results sheet. |
 | Rank-list visibility before registration | Signed-in classmates can see your GPA, rank and estimated or published placement. Your index number is shown by default. Admins choose whether names and index numbers appear. Only you can see your individual module results. |
 | Curriculum coverage | This estimator supports the standard Semester 1–3 modules. If your transcript uses a different module set, its results are outside this release. |
-| Unreleased results | If a module grade has yet to be released, select Awaiting result. You can enter the grade while submissions are open. Any GPA or rank that needs it will show as Unavailable. |
+| Unreleased results | If a module grade has yet to be released, select Awaiting result. You can enter the grade while submissions are open. Any complete GPA or rank that needs it will show as Unavailable. Your dashboard can show a provisional GPA from the grades you’ve entered. |
 | Account fields | Name · Index number · Password |
 | Password help | Use 8 to 128 characters. |
 | Index number help | Enter six digits followed by a letter. |
@@ -103,7 +104,7 @@ The route redirects after resolving the session. Use the loading and error text 
 | Index number format | Enter an index number with six digits followed by a letter. |
 | Password missing | Enter a password. |
 | Password length | Enter a password with 8 to 128 characters. |
-| Missing grade | Select a grade or Awaiting result for {module name}. |
+| Missing grade | Choose a result option for {module name}. |
 | Invalid grade | Choose an option from the list for {module name}. |
 
 ## /sign-in
@@ -131,15 +132,28 @@ Use the shared `INVALID_CREDENTIALS` and `RATE_LIMITED` messages for sign-in err
 | Privacy help | Your individual grades are visible only to you. |
 | GPA section | Your GPAs and ranks |
 | GPA and rank labels | Semester 1 GPA · Semester 2 GPA · Semester 3 GPA · Current GPA (CGPA) · Cohort rank |
+| Current GPA calculation heading | How Current GPA is calculated |
+| Current GPA formula | (Semester 1 GPA + Semester 2 GPA + Semester 3 GPA) ÷ 3 |
+| Current GPA precision help | Each semester has equal weight. We use the unrounded semester GPAs and round the result to two decimal places. |
+| Current GPA unavailable help | All three semester GPAs are needed for this calculation. |
+| Provisional GPA section | Provisional GPAs |
+| Provisional GPA labels | Provisional Current GPA (CGPA) · Provisional Semester {semester} GPA |
+| Provisional GPA help | Based on your saved results so far. Provisional GPAs are for your reference. |
 | Grade edit action | Edit grades |
 | Grade save action | Save grades |
 | Grades saving | Saving grades… |
 | Grades saved | Grades saved. Your GPAs have been updated. |
-| Unreleased results while Open | Enter released grades before submissions close so we can calculate the affected GPAs and ranks. |
-| Unreleased results after closure | The affected GPAs and ranks are unavailable because these results were still awaiting release when submissions closed. |
+| Unreleased results while Open | Enter released grades before submissions close so we can calculate the affected complete GPAs and ranks. |
+| Unreleased results after closure | The affected complete GPAs and ranks are unavailable because these results were still awaiting release when submissions closed. |
 | Grade save error | We couldn’t save your grades. Try again. |
 | Reload after an outdated grade form | Reload saved grades |
 | Stream section | Your stream choice |
+| Selection GPA section | Your stream selection GPAs |
+| Cyber Security calculation | Add up grade points × credits for CS modules in Semesters 1–3, then divide by their total included credits. |
+| ICE calculation | Add up grade points × credits for CS modules in Semesters 2–3, then divide by their total included credits. |
+| DSE calculation | Add the unrounded Semester 1 and Semester 2 GPAs and divide by 2. Each semester has equal weight. |
+| Selection GPA credit help | For the CS calculations, Communication Skills (CS2953) counts for {credits} in {semester assignments}. Use the saved curriculum for a Published cohort. Medical absence keeps the module’s credits at zero points. N and W credits are excluded. |
+| Unavailable selection GPA help | A score is unavailable when a required result is pending or a required calculation has no included credits. |
 | Stream instructions while Open | Choose a stream. You can change your choice until submissions close. |
 | Stream selector before a choice | Select a stream |
 | No submitted preference | You haven’t chosen a stream yet. Your current estimate uses Main. |
@@ -166,7 +180,9 @@ Use the registration grade labels and validation messages during grade edits. Us
 | Criterion control | Rank by |
 | Criteria | Semester 1 GPA · Semester 2 GPA · Semester 3 GPA · Current GPA (CGPA) |
 | Table headers | Rank · Student · Name · Index number · GPA · Estimated stream (Open) or Stream placement (Published) |
-| Link group after publication | Stream rankings |
+| Stream tab group heading | Stream rankings |
+| Stream tab labels | DSE · Cyber Security · ICE · Main |
+| Stream tab count | {count}, announced as {count} students or 1 student |
 | Setup | Rankings will appear once submissions open. |
 | Empty while Open | No rankings yet. They will appear when students submit their grades. |
 | Closed and awaiting publication | Submissions are closed. Check back once the final rankings are published. |
@@ -174,7 +190,7 @@ Use the registration grade labels and validation messages during grade edits. Us
 | Loading | Loading cohort rankings… |
 | Load error | We couldn’t load the cohort rankings. Try again. |
 
-Use only the identity columns allowed by the shared visibility settings. When both are off, use the Student column and label classmate rows **Student**. Use the shared results notice and GPA precision help.
+Use Student rankings as the accessible name for the detailed ranking table. Use only the identity columns allowed by the shared visibility settings. When both are off, use the Student column and label classmate rows **Student**. Use the shared results notice and GPA precision help.
 
 ## /streams/[stream]
 
@@ -187,7 +203,10 @@ Use only the identity columns allowed by the shared visibility settings. When bo
 | Specialist table headers | Rank · Student · Name · Index number · Selection GPA · Semester 3 CGPA |
 | Main table headers | Rank · Student · Name · Index number · Semester 3 CGPA |
 | Main criterion label | Ranked by Semester 3 CGPA |
-| Before publication | Stream rankings will appear once the final results are published. |
+| Setup | Rankings will appear once submissions open. |
+| Closed and awaiting publication | Stream rankings will appear once the final results are published. |
+| Live stream scope | This list shows students currently estimated to place in {stream name}. |
+| Open with no estimated placements | No students are currently estimated to place in {stream name}. |
 | Published with no assigned students | No students were placed in {stream name}. |
 | Unknown stream | Stream not found. Choose a stream from the cohort rankings. |
 | Loading | Loading stream rankings… |
