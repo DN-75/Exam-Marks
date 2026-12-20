@@ -113,6 +113,8 @@ The project owner approved Phase 3 and authorised local Phase 4 verification on 
 
 - **T-15 stream tabs.** Replaced the stream count table with four linked tabs that retain the counts and indicate the current stream. Verified keyboard navigation, browser Back, the mobile and desktop layouts, 200% zoom reflow, and the 200-student live and published ranking regression. Lint, nine automated tests, and the production build passed.
 
+- **Admin-only Preview provisioning.** Applied all four migrations and the curriculum seed on a separate Neon Preview branch in Singapore. Verified one standalone admin and zero roster entries, student grades, or preferences. A local Next.js smoke test against Neon confirmed admin sign-in and registration closed in Setup. The Vercel Preview environment variables and deployment are still pending. The synthetic hosted release gate remains separate.
+
 - **T-16 local rehearsal.** A separate fresh database accepted both migrations, the curriculum seed, a generated 200-index import, and one standalone admin. Migration, import, and bootstrap retries succeeded. The documented launch statement moved Setup to Open and incremented the revision once. Production deployment, private roster import, hosted admin sign-in, and opening registration remain pending. See [Manual production launch](../README.md#manual-production-launch).
 
 ## Backlog
